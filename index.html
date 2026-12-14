@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8faf8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Фукуок"><meta name="mobile-web-app-capable" content="yes"><meta name="referrer" content="no-referrer">
+<title>Фукуок · Личная карта</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./apple-icon.png"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./leaflet.css"><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" id="defs"></svg>
+<main id="app" data-view="map">
+<section id="mapwrap" aria-label="Карта острова">
+<div id="map"></div>
+<div class="zoomcontrols tools"><button data-a="zin" aria-label="Приблизить"></button><button data-a="zout" aria-label="Отдалить"></button></div>
+<div class="mapcontrols tools"><button data-a="fit" aria-label="Весь остров"></button><button data-a="home" aria-label="К дому"></button><button data-a="gps" aria-label="Моё положение"></button></div>
+<div id="scale"></div><div id="credit"><button data-a="credits">Схема</button><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
+<div id="mapStatus"></div><div id="routeBar" hidden></div>
+</section>
+<aside id="side">
+<header><div class="brand"><img src="./icon.svg" alt=""><div><h1>Фукуок</h1><span id="subtitle">Личная карта</span></div></div><button id="offline" data-a="offline"></button></header>
+<div id="discovery"><div id="searchbar">
+<div class="search"><span id="glass"></span><input id="q" type="search" placeholder="Место, пляж или район" enterkeyhint="search" autocomplete="off" aria-label="Поиск на карте"></div><button data-a="filter" id="fbtn" aria-label="Настроить фильтры"></button>
+</div><div id="chips" class="scrollX"></div></div>
+<div id="result" role="region" aria-label="Список мест"></div>
+</aside>
+<div id="carousel"></div>
+<nav id="dock" aria-label="Главное меню"></nav>
+</main>
+<div id="veil" hidden><div role="dialog" aria-modal="true" tabindex="-1" id="sheet"></div></div>
+<div id="toast" role="status" hidden></div>
+<input hidden id="import" type="file" accept=".json,application/json"><input id="pickphoto" hidden type="file" accept="image/*" multiple>
+<script src="./leaflet.js"></script><script src="./island.js"></script><script src="./terrain.js"></script><script src="./places.js"></script><script src="./assets.js"></script><script src="./credits.js"></script><script src="./art.js"></script><script src="./app.js"></script>
+</body></html>
