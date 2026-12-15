@@ -123,3 +123,30 @@ label{display:block;font-size:13px;color:var(--muted);font-weight:550;margin:11p
 @media(max-width:357px){.geo.edge span{font-size:10px}.teaser .pic,.pic{width:61px;height:68px}.teaser .open,.row .open{gap:8px}.tab{font-size:9px}.summary strong{font-size:14px}.actions>*{font-size:12px!important}.summary small,.teaser .meta{font-size:11px}.teaser .fav{width:30px}.tab.plus svg{width:42px;height:42px}}
 @media(max-height:620px) and (max-width:759px){#carousel{display:none}.mapcontrols{bottom:100px}.leaflet-control-scale{margin-bottom:78px!important}#credit{bottom:76px}#mapStatus{display:none}.mapcontrols button{height:33px;width:33px}.chip{height:32px}}
 
+
+/* Dining filters and venue details */
+#facets{padding-top:0;padding-bottom:12px}
+#facets .chip{font-size:12px;padding:0 12px;height:33px}
+#facets .chip.active{background:#203f3d;border-color:#203f3d;color:white}
+.meals #chips{padding-bottom:7px}
+#chips [data-id="cat:fish"]:not(.active){color:#006683}
+#chips [data-id="cat:brunch"]:not(.active){color:#a34d08}
+.mealhint{margin:0 0 9px;font-size:13px;line-height:1.45;color:#486864}
+.meal{--ink:#07647b;background:#eef7fa;border-radius:16px;padding:15px 16px;margin:14px 0 16px;font-size:14px;line-height:1.48;overflow-wrap:anywhere}
+.meal.brunch{--ink:#924608;background:#fff5e6}
+.mtype{display:flex;align-items:center;gap:7px;color:var(--ink);font-size:14px;font-weight:750}
+.meal dl{margin:12px 0}
+.meal dt{font-size:12px;font-weight:750;color:var(--ink);margin-top:10px}
+.meal dd{margin:2px 0 0}
+.meal details{border-top:1px solid #12393224;padding-top:10px}
+.meal summary,.extra summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink)}
+.meal details p{margin:8px 0 4px;font-size:13px}
+.meal b{font-size:16px;line-height:1.4}
+.extra{margin:12px 0;color:#496661}
+.meal+.soft{margin:6px 0 16px}
+@media(max-width:759px){
+ #app.meals :is(#mapStatus,#routeBar){top:calc(154px + var(--top))}
+ #app.meals #chips{padding-bottom:7px}
+ #facets{padding-bottom:9px}
+ #chips .chip{padding:0 11px}
+}

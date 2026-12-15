@@ -15,44 +15,44 @@ const DEFAULT={version:1,home:null,marks:{},own:[]};
 let profile=structuredClone(DEFAULT),all=[],lookup=new Map(),visible=[],view='map',tab='liked',focusId='',curId='',modal='',gps=null,gpsDot,markerLayer,map,dragpoint,route=false,baselayer=[],realRoads=null,labels,off=false,swError='',photosReady=0,photoBusy=false,roadBusy=false,viewLock=false,drawTask;
 const mobile=()=>matchMedia('(max-width:759px)').matches;
 const start=()=>profile.home||[10.2187,103.9596],xy=p=>[p.lat,p.lon],by=id=>lookup.get(String(id)),state=id=>profile.marks[id]||{},mkt=id=>profile.marks[id]??={};
-const filters=()=>({mode:'new',cat:'',zone:0,cost:0,minutes:0,tag:'',q:''});let f=filters();
+const filters=()=>({mode:'new',cat:'',sub:'',zone:0,cost:0,minutes:0,tag:'',q:''});let f=filters();
 function refresh(){
- all=(profile.guide?.length?profile.guide:PLACES).concat(profile.own);lookup=new Map(all.map(p=>[p.id,p]));
+ all=withDining(profile.guide?.length?profile.guide:PLACES).concat(profile.own);lookup=new Map(all.map(p=>[p.id,p]));
  WALK=profile.trip?.points?.filter(id=>lookup.has(id))||[];
  if(WALK.length!==3){WALK=[];route=false;delete profile.trip}
  tags.day[0]=profile.trip?.tag||'Пляж и бар';
  for(const p of all){
  p.tags=[];
- if(+p.id<=7||[361,365,367].includes(+p.id)||/завтрак|бранч|brunch|омлет/i.test(p.body+' '+p.name))p.tags.push('breakfast');
- if((+p.id>=8&&+p.id<=15)||+p.id===360||/ужин|вечер|после 17|ночн/i.test(p.body))p.tags.push('night');
+ if(p.cat==='brunch'||+p.id<=7||[361,365,367].includes(+p.id)||/завтрак|бранч|brunch|омлет/i.test(p.body+' '+p.name))p.tags.push('breakfast');
+ if((p.cat==='fish'&&/–(?:19|2[0-3]|0[0-3]):|[Вв]ечер|после 18/.test(p.hours||''))||(+p.id>=8&&+p.id<=15)||+p.id===360||/ужин|вечер|после 17|ночн/i.test(p.body))p.tags.push('night');
  if(['bar','sport','social'].includes(p.cat)||/групп|компани|общени|вечерин|познаком|джем|йог|общий стол|мастер.класс/i.test(p.body))p.tags.push('people');
  if(p.id===WALK[2]||[134,135,136,137,138,139,140,141,142,145,148,149,150,154,155,156,157,159,160,161,162,163,164,165,166,167,168,266].includes(+p.id))p.tags.push('day');
  if(/закат|sunset/i.test(p.name+p.body))p.tags.push('sunset');
- p.query=norm([p.name,p.body,CATS[p.cat][0],ZONES[p.zone],...p.tags.map(t=>tags[t][0]),p.id].join(' '));
+ p.query=norm([p.name,p.body,diningQuery(p),CATS[p.cat][0],ZONES[p.zone],...p.tags.map(t=>tags[t][0]),p.id].join(' '));
  }
 }
 function save(){const json=JSON.stringify(profile,(k,v)=>['query','tags'].includes(k)?undefined:v);try{localStorage.setItem('pq-v1',json)}catch(e){if(!db)toast('Не удалось записать изменения. Сделай резервную копию.')}set('profile',JSON.parse(json)).then(ok=>{if(!ok&&db)toast('Проверь свободную память телефона')})}
 const tags={day:['Пляж и бар','pool'],breakfast:['Завтраки','cafe'],night:['Вечером','food'],people:['Знакомства','social'],sunset:['Закаты','sun']};
 const dist=(p,a=start())=>L.latLng(a).distanceTo(xy(p))/1e3;
-function mins(p){if((p.zone===10&&p.id!=='120')||['62','81'].includes(p.id))return null;return Math.max(1,Math.round(2+dist(p)*3.35))}
+function mins(p){if(hasRoute(p))return p.drive[1];if(p.transfer)return null;if((p.zone===10&&p.id!=='120')||['62','81'].includes(p.id))return null;return Math.max(1,Math.round(2+dist(p)*3.35))}
 const km=n=>n<1?Math.round(n*1000)+' м':n.toFixed(1).replace('.',',')+' км';
-function measure(p){return mins(p)?'≈ '+mins(p)+' мин':'Море'}
+function measure(p){return timeLabel(p)}
 function match(p){
  const m=state(p.id);
  if(view==='saved'){
  if(tab==='liked'&&!m.heart||tab==='seen'&&!m.seen||tab==='own'&&!p.id.startsWith('u'))return false;
  }else if((f.mode==='new'&&m.seen)||(f.mode==='seen'&&!m.seen))return false;
- return (!f.cat||p.cat===f.cat)&&(!f.zone||p.zone===f.zone)&&(!f.tag||p.tags.includes(f.tag))&&(!f.cost||p.cost!=null&&p.cost<=f.cost)&&(!f.minutes||mins(p)&&mins(p)<=f.minutes)&&norm(f.q).split(' ').every(q=>p.query.includes(q)||norm(m.note||'').includes(q))
+ return mealMatches(p)&&(!f.zone||p.zone===f.zone)&&(!f.tag||p.tags.includes(f.tag))&&(!f.cost||p.cost!=null&&p.cost<=f.cost)&&(!f.minutes||mins(p)&&mins(p)<=f.minutes)&&norm(f.q).split(' ').every(q=>p.query.includes(q)||norm(m.note||'').includes(q))
 }
 const homeLabel=()=>profile.home?'от дома':'от центра Dương Đông';
 function select(){
  visible=all.filter(match).sort((a,b)=>dist(a)-dist(b));
  const prime=[WALK[2],'134','135','136','51','5','1','36','52','100','174','19'];
- if(!f.zone&&!f.q&&!f.minutes&&view==='map')visible.sort((a,b)=>(prime.includes(a.id)?prime.indexOf(a.id):100)-(prime.includes(b.id)?prime.indexOf(b.id):100));
+ if(!f.zone&&!f.cat&&!f.q&&!f.minutes&&view==='map')visible.sort((a,b)=>(prime.includes(a.id)?prime.indexOf(a.id):100)-(prime.includes(b.id)?prime.indexOf(b.id):100));
  if(f.q)visible.sort((a,b)=>Number(norm(b.name).includes(norm(f.q)))-Number(norm(a.name).includes(norm(f.q))));
  if(view==='saved'&&tab==='seen')visible.sort((a,b)=>state(b.id).seen.localeCompare(state(a.id).seen))
 }
-const photoFor=p=>PHOTOS.filter((h,i)=>h.ids.includes(p.id)||p.gallery?.includes(i));
+const photoFor=p=>PHOTOS.filter((h,i)=>h.ids.includes(p.id)||p.gallery?.includes(i)).sort((a,b)=>+FOOD_PHOTOS.includes(b)-+FOOD_PHOTOS.includes(a));
 function picture(p,hero=false,photo=photoFor(p)[0],idx=0){
  const personal=state(p.id).pictures?.[idx],src=personal||photo?.src;
  return '<div class="pic '+(hero?'hero':'')+'" data-pic="'+esc(src||'')+'">'+art(p)+(hero?'<small class="piclabel"></small>':'')+'</div>'
@@ -82,7 +82,7 @@ const observer=new IntersectionObserver(entries=>entries.forEach(async entry=>{
  if(!entry.isIntersecting)return;const el=entry.target;observer.unobserve(el);const src=el.dataset.pic;const cap=el.querySelector('.piclabel');
  const v=src?.startsWith('img:')?await get(src):await loadPic(src);
  if(!el.isConnected)return;
- if(!v&&src?.startsWith('https:')&&navigator.onLine&&cap){const img=new Image();img.referrerPolicy='no-referrer';img.onload=()=>{el.prepend(img);el.classList.add('loaded');const h=PHOTOS.find(h=>h.src===src);cap.innerHTML=h?link(h.link,esc(h.title)+' ↗')+' · '+link(h.license,esc(h.credit))+' · онлайн':'Фото онлайн'};img.src=urls(src)[0]}
+ if(!v&&src?.startsWith('https:')&&navigator.onLine&&(cap||FOOD_PHOTOS.some(h=>h.src===src))){const img=new Image();img.referrerPolicy='no-referrer';img.onload=()=>{el.prepend(img);el.classList.add('loaded');const h=PHOTOS.find(h=>h.src===src);if(cap)cap.innerHTML=h?link(h.link,esc(h.title)+' ↗')+' · '+link(h.license,esc(h.credit))+' · онлайн':'Фото онлайн'};img.src=urls(src)[0]}
  if(v){const img=new Image();img.alt='';img.src=v;el.prepend(img);el.classList.add('loaded');if(cap){const h=PHOTOS.find(h=>h.src===src);cap.innerHTML=h?link(h.link,esc(h.title)+' ↗')+' · '+link(h.license,esc(h.credit)): 'Моё фото'}}
  else if(cap)cap.textContent=src?'Иллюстрация · фото недоступно':'Иллюстрация'
 }),{rootMargin:'32px'});
@@ -110,7 +110,7 @@ function initMap(){
  ['touchend','touchcancel'].forEach(k=>$('#map').addEventListener(k,cancel,{passive:true}));
  fit(false)
 }
-function inset(){return mobile()?{paddingTopLeft:[25,146],paddingBottomRight:[32,235]}:{paddingTopLeft:[42,88],paddingBottomRight:[70,74]}}
+function inset(){return mobile()?{paddingTopLeft:[25,OPTIONS[f.cat]?208:162],paddingBottomRight:[32,235]}:{paddingTopLeft:[42,88],paddingBottomRight:[70,74]}}
 function fit(animate=true){map.fitBounds([[9.896,103.81],[10.457,104.098]],{...inset(),animate,maxZoom:12})}
 function centre(pt,z){map.setView(pt,z,{animate:false});if(mobile())map.panBy([0,42],{animate:false})}
 let roadKey='';
@@ -185,7 +185,7 @@ const count=(n)=>n+' '+(n%10===1&&n%100!==11?'место':n%10>1&&n%10<5&&(n%100
 function favorite(p){return btn('heart','','heart','fav'+(state(p.id).heart?' liked':''),p.id,state(p.id).heart?'Убрать из избранного':'В избранное')}
 function row(p,teaser=false){
  const m=state(p.id),c=CATS[p.cat];
- return '<article class="row'+(teaser?' teaser':'')+'"><button class="open" data-a="card" data-id="'+p.id+'">'+picture(p)+'<span class="summary"><small style="color:'+c[1]+'">'+ic(p.cat,14)+esc(teaser?ZONES[p.zone]:c[0])+(m.seen?' · ✓ Был':'')+'</small><strong>'+esc(p.name)+'</strong><span class="meta">'+ic(mins(p)?'bike':'water',16)+measure(p)+' · '+esc(p.price||(p.cost?'от '+p.cost+' тыс. ₫':teaser?'Подробнее':ZONES[p.zone]))+'</span></span></button>'+favorite(p)+'</article>'
+ return '<article class="row'+(teaser?' teaser':'')+'"><button class="open" data-a="card" data-id="'+p.id+'">'+picture(p)+'<span class="summary"><small style="color:'+c[1]+'">'+ic(p.cat,14)+esc(teaser?ZONES[p.zone]:c[0])+(m.seen?' · ✓ Был':'')+'</small><strong>'+esc(p.name)+'</strong><span class="meta">'+ic(hasRoute(p)?'clock':mins(p)?'bike':'water',16)+measure(p)+' · '+esc(p.brief||p.price||(p.cost?'от '+p.cost+' тыс. ₫':teaser?'Подробнее':ZONES[p.zone]))+'</span></span></button>'+favorite(p)+'</article>'
 }
 const opt=(opts,val)=>opts.map(([v,t])=>'<option value="'+esc(v)+'" '+(String(val)===String(v)?'selected':'')+'>'+esc(t)+'</option>').join('');
 const zoneOpt=v=>opt(ZONES.map((t,i)=>[i,(i?i+' · ':'')+t]),v),catOpt=v=>opt(Object.keys(CATS).map(k=>[k,CATS[k][0]]),v);
@@ -196,16 +196,16 @@ function dialog(title,body,kind='info'){
 }
 function close(){modal='';$('#veil').hidden=true;$('#sheet').innerHTML='';if(document.activeElement?.blur)document.activeElement.blur()}
 function filterDialog(){
- dialog('Фильтры','<form id="filters">'+rule('mode','Посещения',opt([['new','Где ещё не был'],['seen','Только где был'],['all','Все места']],f.mode))+rule('zone','Зона',zoneOpt(f.zone))+rule('cat','Категория','<option value="">Все категории</option>'+catOpt(f.cat))+rule('tag','Что хочется',opt([['','Любой вариант'],...Object.entries(tags).map(([k,v])=>[k,v[0]])],f.tag))+rule('minutes','На байке '+homeLabel(),opt([[0,'Любое время'],[13,'До 13 минут'],[20,'До 20 минут'],[40,'До 40 минут']],f.minutes))+rule('cost','Цена блюда или входа',opt([[0,'Любая, включая неизвестную'],[50,'До 50 000 ₫'],[100,'До 100 000 ₫'],[200,'До 200 000 ₫'],[1000,'До 1 000 000 ₫']],f.cost))+'<p class="hint">Время рассчитано по прямой с запасом на объезды, без пробок. Для цен берём нижнюю границу известного диапазона.</p><div class="actions">'+btn('clear','Сбросить','','muted')+'<button class="primary">Применить</button></div></form>','filter')
+ dialog('Фильтры','<form id="filters">'+rule('mode','Посещения',opt([['new','Где ещё не был'],['seen','Только где был'],['all','Все места']],f.mode))+rule('zone','Зона',zoneOpt(f.zone))+rule('cat','Категория','<option value="">Все категории</option>'+catOpt(f.cat))+rule('tag','Что хочется',opt([['','Любой вариант'],...Object.entries(tags).map(([k,v])=>[k,v[0]])],f.tag))+rule('minutes','На байке '+homeLabel(),opt([[0,'Любое время'],[13,'До 13 минут'],[15,'До 15 минут'],[20,'До 20 минут'],[40,'До 40 минут']],f.minutes))+rule('cost','Цена блюда или входа',opt([[0,'Любая, включая неизвестную'],[50,'До 50 000 ₫'],[100,'До 100 000 ₫'],[200,'До 200 000 ₫'],[1000,'До 1 000 000 ₫']],f.cost))+'<p class="hint">Время на байке приблизительное, по прямой с поправкой на объезды. Для бранчей с севера Dương Đông используем оценку на машине к 11:30 и верхнюю границу диапазона. Цены за вес в фильтр не входят.</p><div class="actions">'+btn('clear','Сбросить','','muted')+'<button class="primary">Применить</button></div></form>','filter')
 }
 function chips(){
  const isActive=f.cat||f.tag||f.minutes||f.mode!=='new'||f.cost||f.zone||f.q;
- const q=[['','Все','map'],['minutes:13','До 13 мин','bike'],['tag:day',esc(tags.day[0]),'pool'],['cat:beach','Пляжи','beach'],['tag:breakfast','Завтраки','cafe'],['cost:50','До 50 тыс. ₫','food'],['tag:people','Знакомства','social'],['tag:sunset','Закаты','sun'],['cat:bar','Бары','bar'],['cat:nature','Природа','nature'],['cat:food','Еда','food'],['tag:night','Вечером','food']];
+ const q=[['','Все','map'],['cat:brunch','Бранчи','brunch'],['cat:fish','Фишпоинты','fish'],['minutes:13','До 13 мин','bike'],['tag:day',esc(tags.day[0]),'pool'],['cat:beach','Пляжи','beach'],['tag:breakfast','Завтраки','cafe'],['cost:50','До 50 тыс. ₫','food'],['tag:people','Знакомства','social'],['tag:sunset','Закаты','sun'],['cat:bar','Бары','bar'],['cat:nature','Природа','nature'],['cat:food','Еда','food'],['tag:night','Вечером','food']];
  if(f.mode!=='new')q.unshift(['mode:'+f.mode,f.mode==='seen'?'Где был':'Включая посещённые','checked']);
  if(f.zone)q.unshift(['zone:'+f.zone,ZONES[f.zone],'map']);
  if(f.cat&&!q.some(a=>a[0]==='cat:'+f.cat))q.unshift(['cat:'+f.cat,...CATS[f.cat].slice(0,1),f.cat]);
  $('#chips').innerHTML=q.map(([k,t,i])=>btn('chip',t,i,'chip '+((!k?!isActive:String(f[k.split(':')[0]])===k.split(':')[1])?'active':''),k)).join('');
- $('#fbtn').className=isActive?'on':'';$('#fbtn').innerHTML=ic('filter');$('#q').value=f.q;
+ diningControls();$('#fbtn').className=isActive?'on':'';$('#fbtn').innerHTML=ic('filter');$('#q').value=f.q;
 }
 function dock(){
  $('#dock').innerHTML=[['map','Карта'],['search','Поиск'],['plus','Добавить'],['saved','Избранное'],['profile','Профиль']].map(([v,t])=>btn(v,'<span>'+t+'</span>',v==='saved'?'heart':v,'tab '+(view===v?'current ':'')+(v==='search'?'find':v))).join('')
@@ -214,7 +214,8 @@ const empty=()=>'<div class="empty">'+ic('pin',31)+'<h3>Здесь пока пу
 function list(){
  const saveTabs=view==='saved'?'<div class="segments">'+[['liked','Хочу'],['seen','Был'],['own','Добавил']].map(([v,t])=>btn('savedtab',t,'',tab===v?'active':'',v)).join('')+'</div>':'';
  const top=(!profile.guide&&view!=='saved'?btn('import','Загрузить гид с устройства','up','soft full'):'')+'<div class="listhead"><div><h2>'+count(visible.length)+'</h2><small>'+(view==='saved'?'Моя коллекция':f.mode==='seen'?'Уже посетил':f.mode==='all'?'Включая посещённые':'Ещё не посещал')+'</small></div>'+btn('random','Случайное','random','light')+'</div>';
- const root=$('#result');root.innerHTML=saveTabs+top+(visible.length?'<div id="rows"></div>':empty());
+ const tip=f.cat==='fish'?'Уточни вес и стоимость готовки перед заказом. В садках бывает и фермерская рыба. В порту кухню ищи отдельно.':f.cat==='brunch'?'Время работы кафе и часы подачи завтраков могут отличаться. Цены в донгах.':'';
+ const root=$('#result');root.innerHTML=saveTabs+top+(tip?'<p class="mealhint">'+tip+'</p>':'')+(visible.length?'<div id="rows"></div>':empty());
  let i=0;function more(){const rows=$('#rows');if(!rows)return;rows.insertAdjacentHTML('beforeend',visible.slice(i,i+32).map(p=>row(p)).join(''));i+=32;hydrate(rows)}
  more();root.onscroll=()=>{if(root.scrollHeight-root.scrollTop-root.clientHeight<480&&i<visible.length)more()};
 }
@@ -245,11 +246,11 @@ function card(id,idx=0){
  const cap='<div class="badge" style="color:'+CATS[p.cat][1]+'">'+ic(p.cat,17)+CATS[p.cat][0]+' · '+p.zone+' / '+esc(ZONES[p.zone])+'</div>';
  const pass=[134,135,154,155,167,168].includes(+id)?'<div class="ticket">'+ic('sun',15)+' Дневной билет · проверь тариф</div>':p.tags.includes('day')?'<div class="ticket ask">'+ic('sun',15)+' Уточни доступ для гостей</div>':'';
  const pic=picture(p,true,px[idx-(m.pictures?.length||0)],idx);
- dialog('', '<div class="gallery">'+pic+(n>1?btn('next',(idx+1)+' / '+n+' →','','more',(idx+1)%n):'')+'</div><div class="details">'+cap+'<h2>'+esc(p.name)+'</h2><div class="spec">'+ic(mins(p)?'bike':'water',19)+'<b>'+measure(p)+'</b> '+(mins(p)?homeLabel():'· часть пути по воде или по канатной дороге')+'</div><div class="hint">'+km(dist(p))+' по прямой'+(gps?' · от тебя '+km(dist(p,gps)):'')+(p.price?' · '+esc(p.price):p.cost?' · от '+esc(p.cost)+' тыс. ₫':'')+'</div>'+
+ dialog('', '<div class="gallery">'+pic+(n>1?btn('next',(idx+1)+' / '+n+' →','','more',(idx+1)%n):'')+'</div><div class="details">'+cap+'<h2>'+esc(p.name)+'</h2><div class="spec">'+ic(hasRoute(p)?'clock':mins(p)?'bike':'water',19)+'<b>'+measure(p)+'</b> '+(hasRoute(p)?'· на авто, ориентир':mins(p)?homeLabel():'· часть пути по воде или по канатной дороге')+'</div><div class="hint">'+km(dist(p))+' по прямой'+(gps?' · от тебя '+km(dist(p,gps)):'')+(p.price?' · '+esc(p.price):p.cost?' · от '+esc(p.cost)+' тыс. ₫':'')+'</div>'+
  (!p.precise?'<p class="notice">Ориентир. Точный вход или подъезд уточни перед поездкой.</p>':'')+
- pass+'<p>'+esc(p.body)+'</p><div class="actions">'+link(url,ic('gps',18)+' Маршрут','primary')+btn('show','На карте','map','muted',id)+favorite(p)+'</div>'+
+ pass+'<p>'+esc(p.body)+'</p>'+mealInfo(p)+'<div class="actions">'+link(url,ic('gps',18)+' Маршрут','primary')+btn('show','На карте','map','muted',id)+favorite(p)+'</div>'+
  (WALK.includes(id)?btn('walkDetails',esc(profile.trip.name),'route','soft full'):'')+
- '<div class="refs">'+link(search,'Фото и отзывы ↗')+(p.source?link(p.source,'Источник ↗'):'')+btn('copy',p.lat.toFixed(6)+', '+p.lon.toFixed(6),'','coords')+'</div>'+
+ '<div class="refs">'+link(search,'Фото и отзывы ↗')+(p.source?link(p.source,'Источник ↗'):'')+(p.proof&&p.proof!==p.source?link(p.proof,'Подробнее ↗'):'')+btn('copy',p.lat.toFixed(6)+', '+p.lon.toFixed(6),'','coords')+'</div>'+
  '<div class="personal"><h3>Мои впечатления</h3><div class="stars">'+[1,2,3,4,5].map(v=>btn('rate',ic('star',24,m.rating>=v),'',m.rating>=v?'gold':'',v,'Оценка '+v)).join('')+'</div><textarea id="note" rows="3" maxlength="3000" placeholder="Что понравилось, сколько заплатил…" aria-label="Личная заметка">'+esc(m.note)+'</textarea>'+
  (seen?'<label class="visitdate">Когда был <input type="date" id="date" value="'+esc(seen)+'" max="'+day()+'"></label>':'')+
  btn('photo','Моё фото','sight','muted')+((m.pictures?.length||0)>idx?btn('removephoto','Удалить фото','','danger',idx):'')+(id.startsWith('u')?btn('remove','Удалить место','','danger'):'')+'</div></div><div class="stick">'+btn('seen',seen?'Был '+dateStr(seen)+' · Отменить':'Я здесь был',seen?'checked':'pin',(seen?'soft':'primary')+' full',id)+'</div>','detail');
@@ -322,6 +323,7 @@ async function restore(file){
  return o
  })
  }else for(const p of PLACES)ids.add(p.id);
+ for(const p of DINING)ids.add(p.id);
  for(const p of v.own){if(!/^u[\da-z]+$/.test(p.id)||ids.has(p.id)||!validpt(xy(p))||!Object.hasOwn(CATS,p.cat)||!Number.isInteger(p.zone)||p.zone<1||p.zone>10)throw Error();
  const gallery=Array.isArray(p.gallery)?p.gallery.filter(i=>Number.isInteger(i)&&i>=0&&i<PHOTOS.length).slice(0,10):[];
  clean.own.push({id:p.id,gallery,lat:p.lat,lon:p.lon,name:String(p.name).slice(0,100),body:String(p.body||'').slice(0,1500),cat:p.cat,zone:p.zone,precise:true});ids.add(p.id)}
@@ -363,7 +365,12 @@ function action(a,id,el){
  case 'places':nav('search');$('#q').blur();break;
  case 'filter':filterDialog();break;
  case 'clear':f=filters();setFilter();break;
- case 'chip':if(!id)f=filters();else{let [k,v]=id.split(':');f[k]=String(f[k])===v?filters()[k]:typeof f[k]==='number'?Number(v):v}setFilter();break;
+ case 'sub':f.sub=f.sub===id?'':id;setFilter();break;
+ case 'chip':if(!id)f=filters();else{
+  const [k,v]=id.split(':'),same=String(f[k])===v;
+  if(k==='cat'){f.sub='';if(OPTIONS[v]&&!same)f={...filters(),mode:f.mode}}
+  f[k]=same?filters()[k]:typeof f[k]==='number'?Number(v):v
+ }setFilter();break;
  case 'savedtab':tab=id;nav('saved');break;
  case 'zone':f=filters();f.zone=Number(id);setFilter();break;
  case 'card':card(id);break;
@@ -416,7 +423,7 @@ function events(){
  document.addEventListener('submit',e=>{
  e.preventDefault();const values=Object.fromEntries(new FormData(e.target));
  if(e.target.id==='landmark'){homeAt(xy(by(values.place)));return}
- if(e.target.id==='filters'){Object.assign(f,values,{zone:+values.zone,cost:+values.cost,minutes:+values.minutes});setFilter()}
+ if(e.target.id==='filters'){if(f.cat!==values.cat)f.sub='';Object.assign(f,values,{zone:+values.zone,cost:+values.cost,minutes:+values.minutes});setFilter()}
  if(e.target.id==='walkform'){for(const id of WALK)mkt(id).seen=values.day;save();f=filters();nav('map');fit(false);toast('Прогулка сохранена в посещённых')}
  if(e.target.id==='newplace'){
  const pt=values.loc.trim().split(/\s*[,;]\s*|\s+/).map(Number);if(!validpt(pt)||!values.name.trim()||!+values.zone)return toast('Нужны название, зона и координаты на острове');
@@ -435,7 +442,7 @@ async function boot(){
  realRoads=await get('roads')||(typeof STREET_DATA!=='undefined'?STREET_DATA:null);
  refresh();
  for(const [a,k] of Object.entries({zin:'plus',zout:'minus',gps:'gps',home:'home',fit:'fit'}))$('[data-a="'+a+'"]').innerHTML=ic(k);
- $('#glass').innerHTML=ic('search');events();initMap();render();
+ $('#glass').innerHTML=ic('search');events();initMap();render();diningLink();window.addEventListener('hashchange',diningLink);
  if(db){let req=db.transaction('store').objectStore('store').getAllKeys();req.onsuccess=()=>{const keys=new Set(req.result);photosReady=PHOTOS.filter(h=>keys.has(h.src)).length;updateOffline()}}
 }
 boot();
